@@ -1,0 +1,3 @@
+source,fichier_local,date_extraction,statut,taille_octets
+C:\Users\Mathilde\Documents\B3-cours\Collecte donnees\data-collect\liste-centre-commerciaux.json,C:\Users\Mathilde\Documents\B3-cours\Collecte donnees\data-collect\data\raw\centers_list.json,2026-04-08T17:14:38.631055,OK,981
+https://victor-hugo.klepierre.fr/boutiques-restaurants,C:\Users\Mathilde\Documents\B3-cours\Collecte donnees\data-collect\data\raw\centers\centre_victor_hugo.html,2026-04-08T17:14:49.487252,OK,379371

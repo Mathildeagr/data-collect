@@ -1,10 +1,10 @@
 """
 Étape 4 — Parsing des magasins
-Lit les pages HTML individuelles de chaque centre.
-Extrait les listes/tableaux de magasins quand ils existent.
+Lit les pages HTML rendues de chaque centre boutiques.
+Applique une stratégie générique multi-sélecteurs pour extraire les noms de magasins.
 Sauvegarde :
   - data/intermediate/stores_raw.csv
-Colonnes : centre_nom, magasin_nom, categorie_wikipedia, url_source
+Colonnes : centre_nom, magasin_nom, url_source
 """
 
 import os
@@ -28,81 +28,92 @@ CENTERS_FILE = config.CENTERS_RAW_FILE
 CENTERS_RAW_DIR = os.path.join(config.RAW_DIR, "centers")
 OUTPUT_FILE = config.STORES_RAW_FILE
 
-# Mots-clés de sections indiquant une liste de magasins
-STORE_SECTION_KEYWORDS = [
-    "magasins", "boutiques", "enseignes", "commerces",
-    "locataires", "galerie", "liste des",
+# Sélecteurs CSS tentés dans l'ordre pour trouver les noms de magasins
+# Couvre Klépierre, Westfield et structures génériques
+STORE_SELECTORS = [
+    # Klépierre (Odysseum, Grand Sud, etc.)
+    ".shop-tile",
+    ".basic-tile_title",
+    # Westfield (La Part-Dieu, Vélizy 2, etc.)
+    "[class*='BrandCard_name']",
+    ".store-card__name",
+    ".store-title",
+    "[class*='StoreName']",
+    "[class*='store-name']",
+    # Génériques
+    ".store-name",
+    ".boutique-name",
+    ".shop-name",
+    "[class*='boutique'] [class*='name']",
+    "[class*='enseigne']",
+    "[class*='brand-name']",
+    "article h2",
+    "article h3",
+    ".card-title",
+    ".item-title",
 ]
+
+# Longueur minimale d'un nom de magasin valide
+MIN_NAME_LEN = 2
+MAX_NAME_LEN = 80
 
 
 def clean(text: str) -> str:
     text = text.replace("\xa0", " ").replace("\u200b", "")
-    text = re.sub(r"\[.*?\]", "", text)
+    text = re.sub(r"\s+", " ", text)
     return text.strip()
 
 
-def is_store_section(heading_text: str) -> bool:
-    h = heading_text.lower()
-    return any(kw in h for kw in STORE_SECTION_KEYWORDS)
+def is_valid_name(name: str) -> bool:
+    """Filtre les faux positifs (boutons, navigation, etc.)"""
+    if not name or len(name) < MIN_NAME_LEN or len(name) > MAX_NAME_LEN:
+        return False
+    # Ignore les textes génériques
+    blacklist = [
+        "voir", "plus", "filtrer", "trier", "rechercher", "accueil",
+        "retour", "menu", "fermer", "accepter", "connexion", "panier",
+        "chercher", "toutes", "tous", "catégorie", "catégories",
+    ]
+    return name.lower() not in blacklist
 
 
 def extract_stores_from_page(html: str, center_name: str, source_url: str) -> list[dict]:
     """
-    Cherche des listes ou tableaux de magasins dans une page Wikipedia.
-    Stratégies :
-      1. Cherche les sections dont le titre contient un mot-clé "magasin"
-      2. Dans ces sections, extrait les <li>, <td>, ou liens <a>
+    Tente plusieurs sélecteurs CSS pour extraire les noms de magasins.
+    Retourne les résultats du premier sélecteur ayant produit des données.
     """
     soup = BeautifulSoup(html, "lxml")
     stores = []
-    found_section = False
 
-    # Cherche les titres de sections (h2, h3, h4)
-    for heading in soup.find_all(["h2", "h3", "h4"]):
-        if not is_store_section(heading.get_text()):
+    for selector in STORE_SELECTORS:
+        try:
+            elements = soup.select(selector)
+        except Exception:
             continue
 
-        found_section = True
-        logger.debug(f"Section trouvée : {clean(heading.get_text())}")
+        candidates = []
+        for el in elements:
+            name = clean(el.get_text())
+            if is_valid_name(name):
+                candidates.append(name)
 
-        # Wikipedia récent encapsule <h2> dans <div class="mw-heading">
-        # Il faut partir du conteneur parent pour trouver les frères suivants
-        start_node = heading
-        if heading.parent and "mw-heading" in (heading.parent.get("class") or []):
-            start_node = heading.parent
+        # Déduplique en gardant l'ordre
+        seen = set()
+        unique = []
+        for n in candidates:
+            if n not in seen:
+                seen.add(n)
+                unique.append(n)
 
-        # Parcourt les éléments suivants jusqu'au prochain titre ou conteneur de titre
-        sibling = start_node.find_next_sibling()
-        while sibling and sibling.name not in ["h2", "h3", "h4"] and not (
-            sibling.name == "div" and "mw-heading" in (sibling.get("class") or [])
-        ):
-            # Liste à puces
-            if sibling.name in ["ul", "ol"]:
-                for li in sibling.find_all("li"):
-                    name = clean(li.get_text())
-                    if name:
-                        stores.append({
-                            "centre_nom": center_name,
-                            "magasin_nom": name,
-                            "categorie_wikipedia": "",
-                            "url_source": source_url,
-                        })
-            # Tableau
-            elif sibling.name == "table":
-                for td in sibling.find_all("td"):
-                    name = clean(td.get_text())
-                    if name and len(name) > 1:
-                        stores.append({
-                            "centre_nom": center_name,
-                            "magasin_nom": name,
-                            "categorie_wikipedia": "",
-                            "url_source": source_url,
-                        })
-            sibling = sibling.find_next_sibling()
+        if len(unique) >= 3:  # Au moins 3 résultats pour valider le sélecteur
+            logger.debug(f"  Sélecteur '{selector}' → {len(unique)} résultats")
+            stores = [
+                {"centre_nom": center_name, "magasin_nom": n, "url_source": source_url}
+                for n in unique
+            ]
+            return stores
 
-    if not found_section:
-        logger.debug(f"Aucune section 'magasins' pour : {center_name}")
-
+    logger.debug(f"Aucun sélecteur n'a produit de résultat pour : {center_name}")
     return stores
 
 
@@ -129,11 +140,12 @@ def run():
 
     for _, row in df_centers.iterrows():
         nom = str(row.get("nom", ""))
-        url = str(row.get("url_wikipedia", ""))
+        url = str(row.get("url_boutiques", ""))
         slug = slugify(nom)
         html_file = os.path.join(CENTERS_RAW_DIR, f"{slug}.html")
 
         if not os.path.exists(html_file):
+            logger.warning(f"Page HTML absente pour : {nom} (étape 3 non exécutée ?)")
             continue
 
         processed += 1
@@ -147,7 +159,7 @@ def run():
                 found_stores += 1
                 logger.info(f"{nom} : {len(stores)} magasins extraits")
             else:
-                logger.info(f"{nom} : aucun magasin trouvé dans la page")
+                logger.warning(f"{nom} : aucun magasin trouvé (structure non reconnue)")
 
         except Exception as e:
             errors += 1
@@ -163,8 +175,7 @@ def run():
         df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig")
         logger.info(f"{len(df)} magasins sauvegardés → {OUTPUT_FILE}")
     else:
-        # Crée un fichier vide avec les en-têtes pour ne pas bloquer l'étape suivante
-        pd.DataFrame(columns=["centre_nom", "magasin_nom", "categorie_wikipedia", "url_source"]).to_csv(
+        pd.DataFrame(columns=["centre_nom", "magasin_nom", "url_source"]).to_csv(
             OUTPUT_FILE, index=False, encoding="utf-8-sig"
         )
         logger.warning("Aucun magasin extrait. Fichier vide créé.")

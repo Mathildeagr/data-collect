@@ -1,23 +1,26 @@
 import os
+from datetime import datetime
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Timestamp généré une seule fois à l'import — partagé par tous les scripts du même run
+RUN_TIMESTAMP = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 DATA_DIR = os.path.join(BASE_DIR, "data")
 RAW_DIR = os.path.join(DATA_DIR, "raw")
 INTERMEDIATE_DIR = os.path.join(DATA_DIR, "intermediate")
 OUTPUT_DIR = os.path.join(DATA_DIR, "output")
 
-# Sources
-WIKIPEDIA_LIST_URL = "https://fr.wikipedia.org/wiki/Liste_des_plus_grands_centres_commerciaux_en_France"
-WIKIPEDIA_BASE_URL = "https://fr.wikipedia.org"
+# Source principale : fichier JSON local
+JSON_LIST_FILE = os.path.join(BASE_DIR, "liste-centre-commerciaux.json")
 
-# Fichiers intermédiaires
-SOURCES_FILE = os.path.join(RAW_DIR, "sources.csv")
+# Fichiers intermédiaires (sans timestamp : écrasés à chaque run, usage interne uniquement)
 CENTERS_RAW_FILE = os.path.join(INTERMEDIATE_DIR, "centers_raw.csv")
 STORES_RAW_FILE = os.path.join(INTERMEDIATE_DIR, "stores_raw.csv")
 
-# Fichiers de sortie
-CENTERS_OUTPUT_FILE = os.path.join(OUTPUT_DIR, "centers.csv")
-STORES_OUTPUT_FILE = os.path.join(OUTPUT_DIR, "stores.csv")
+# Fichiers horodatés — un nouveau fichier est créé à chaque run
+SOURCES_FILE = os.path.join(RAW_DIR, f"sources_{RUN_TIMESTAMP}.csv")
+CENTERS_OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"centers_{RUN_TIMESTAMP}.csv")
+STORES_OUTPUT_FILE = os.path.join(OUTPUT_DIR, f"stores_{RUN_TIMESTAMP}.csv")
 
 # Délai entre les requêtes (secondes) pour ne pas surcharger le serveur
 REQUEST_DELAY = 1.0

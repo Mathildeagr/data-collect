@@ -1,0 +1,39 @@
+{
+  "centers": [
+    {
+      "name": "Odysseum",
+      "city": "Montpellier",
+      "url": "https://odysseum.klepierre.fr/boutiques"
+    },
+    {
+      "name": "Polygone",
+      "city": "Montpellier",
+      "url": "https://www.polygone.com/shopping.htm"
+    },
+    {
+      "name": "Grand Sud",
+      "city": "Montpellier",
+      "url": "https://grand-sud.klepierre.fr/boutiques"
+    },
+    {
+      "name": "La Part-Dieu",
+      "city": "Lyon",
+      "url": "https://www.westfield.com/fr/france/lapartdieu/boutiques"
+    },
+    {
+      "name": "Confluence",
+      "city": "Lyon",
+      "url": "https://www.westfield.com/fr/france/confluence/boutiques"
+    },
+    {
+      "name": "Labège2",
+      "city": "Labege",
+      "url": "https://www.westfield.com/fr/france/confluence/boutiques"
+    },
+    {
+      "name": "Centre Victor Hugo",
+      "city": "Valence",
+      "url": "https://victor-hugo.klepierre.fr/boutiques-restaurants"
+    }
+  ]
+}

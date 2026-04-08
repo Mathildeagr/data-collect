@@ -1,16 +1,15 @@
 """
-Étape 3 — Extraction des pages individuelles
-Pour chaque centre ayant une URL Wikipedia, télécharge la page.
+Étape 3 — Extraction des pages boutiques
+Pour chaque centre, charge la page boutiques avec Selenium (sites JS).
 Sauvegarde :
-  - data/raw/centers/{slug}.html   : HTML brut de chaque page
-  - data/raw/sources.csv           : enrichi avec les nouvelles sources
+  - data/raw/centers/{slug}.html   : HTML rendu de chaque page
+  - data/raw/sources_{ts}.csv      : enrichi avec les nouvelles sources
 """
 
 import os
 import sys
 import csv
 import re
-import time
 import logging
 from datetime import datetime
 
@@ -18,7 +17,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import config
-from scraper.fetcher import fetch_html
+from scraper.driver import fetch_with_selenium
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,21 +30,20 @@ CENTERS_RAW_DIR = os.path.join(config.RAW_DIR, "centers")
 
 
 def slugify(name: str) -> str:
-    """Génère un nom de fichier sûr à partir du nom du centre."""
     name = re.sub(r"[^\w\s-]", "", name.lower())
     name = re.sub(r"[\s]+", "_", name)
     return name[:80]
 
 
 def append_source(url: str, local_file: str, statut: str, taille: int):
-    fieldnames = ["url", "fichier_local", "date_extraction", "statut", "taille_octets"]
+    fieldnames = ["source", "fichier_local", "date_extraction", "statut", "taille_octets"]
     write_header = not os.path.exists(config.SOURCES_FILE)
     with open(config.SOURCES_FILE, "a", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         if write_header:
             writer.writeheader()
         writer.writerow({
-            "url": url,
+            "source": url,
             "fichier_local": local_file,
             "date_extraction": datetime.now().isoformat(),
             "statut": statut,
@@ -62,29 +60,27 @@ def run():
     os.makedirs(CENTERS_RAW_DIR, exist_ok=True)
 
     df = pd.read_csv(INPUT_FILE, encoding="utf-8-sig")
-    centers_with_url = df[df["url_wikipedia"].notna() & (df["url_wikipedia"] != "")]
+    centers = df[df["url_boutiques"].notna() & (df["url_boutiques"] != "")]
 
     max_centers = config.MAX_CENTERS
     if max_centers:
-        centers_with_url = centers_with_url.head(max_centers)
+        centers = centers.head(max_centers)
 
-    total = len(centers_with_url)
-    logger.info(f"{total} centres avec URL Wikipedia à traiter")
-
+    total = len(centers)
+    logger.info(f"{total} centres à traiter")
     ok, errors = 0, 0
 
-    for i, (_, row) in enumerate(centers_with_url.iterrows(), 1):
-        url = row["url_wikipedia"]
+    for i, (_, row) in enumerate(centers.iterrows(), 1):
+        url = row["url_boutiques"]
         slug = slugify(str(row["nom"]))
         output_file = os.path.join(CENTERS_RAW_DIR, f"{slug}.html")
 
-        # Ne re-télécharge pas si déjà présent
         if os.path.exists(output_file):
             logger.info(f"[{i}/{total}] Déjà présent, skip : {slug}")
             continue
 
-        logger.info(f"[{i}/{total}] Téléchargement : {url}")
-        html = fetch_html(url, timeout=config.REQUEST_TIMEOUT, delay=config.REQUEST_DELAY)
+        logger.info(f"[{i}/{total}] Chargement Selenium : {url}")
+        html = fetch_with_selenium(url, wait_selector="body", timeout=config.REQUEST_TIMEOUT)
 
         if html is None:
             errors += 1

@@ -9,7 +9,6 @@ Sauvegarde :
 
 import os
 import sys
-import re
 import logging
 
 import pandas as pd
@@ -47,66 +46,21 @@ def classify_store(name: str) -> str:
     return "Autre"
 
 
-def clean_date(value: str) -> str:
-    """Normalise une date ou année au format YYYY ou YYYY-MM-DD."""
-    if not value or str(value).strip() in ["", "nan"]:
-        return ""
-    value = str(value).strip()
-    # Déjà un format propre
-    if re.match(r"^\d{4}(-\d{2}(-\d{2})?)?$", value):
-        return value
-    # Extrait l'année
-    match = re.search(r"(\d{4})", value)
-    return match.group(1) if match else ""
-
-
-def clean_surface(value: str) -> str:
-    """Nettoie la surface (retire espaces, unités, garde le chiffre)."""
-    if not value or str(value).strip() in ["", "nan"]:
-        return ""
-    value = str(value).replace("\xa0", "").replace(" ", "").replace("m²", "").replace(",", "")
-    match = re.search(r"(\d+)", value)
-    return match.group(1) if match else ""
-
 
 def export_centers(df: pd.DataFrame) -> pd.DataFrame:
     """Nettoyage et export des centres."""
     df = df.copy()
-    df["date_ouverture"] = df["date_ouverture"].apply(clean_date)
-    df["date_fermeture"] = df["date_fermeture"].apply(clean_date)
-    df["surface_m2"] = df["surface_m2"].apply(clean_surface)
-
-    # Retire les lignes sans nom
     df = df[df["nom"].notna() & (df["nom"].str.strip() != "")]
-
-    # Ajoute un flag "fermé"
-    df["est_ferme"] = df["date_fermeture"].apply(lambda x: "oui" if x else "non")
-
-    cols = ["nom", "ville", "departement", "surface_m2", "nb_commerces",
-            "date_ouverture", "date_fermeture", "est_ferme",
-            "proprietaire", "url_wikipedia"]
-    for c in cols:
-        if c not in df.columns:
-            df[c] = ""
-    return df[cols]
+    return df[["nom", "ville", "url_boutiques"]]
 
 
 def export_stores(df: pd.DataFrame) -> pd.DataFrame:
     """Classification et export des magasins."""
     df = df.copy()
-
-    # Utilise la categorie_wikipedia si dispo, sinon classifie par mots-clés
-    def get_classification(row):
-        cat = str(row.get("categorie_wikipedia", "") or "")
-        if cat and cat.lower() != "nan":
-            return cat
-        return classify_store(str(row["magasin_nom"]))
-
-    df["classification"] = df.apply(get_classification, axis=1)
-
-    # Retire lignes sans nom
+    df["classification"] = df["magasin_nom"].apply(
+        lambda n: classify_store(str(n))
+    )
     df = df[df["magasin_nom"].notna() & (df["magasin_nom"].str.strip() != "")]
-
     return df[["centre_nom", "magasin_nom", "classification", "url_source"]]
 
 

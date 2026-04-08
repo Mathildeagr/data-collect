@@ -2,6 +2,7 @@
 Utilitaire Selenium pour les pages nécessitant JavaScript.
 """
 
+import time
 import logging
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
@@ -31,7 +32,12 @@ def create_driver(headless: bool = True) -> webdriver.Chrome:
     return driver
 
 
-def fetch_with_selenium(url: str, wait_selector: str = "body", timeout: int = 15) -> str | None:
+def fetch_with_selenium(
+    url: str,
+    wait_selector: str = "body",
+    timeout: int = 15,
+    js_render_delay: float = 4.0,
+) -> str | None:
     """
     Charge une page avec Selenium et retourne le HTML rendu.
 
@@ -39,6 +45,8 @@ def fetch_with_selenium(url: str, wait_selector: str = "body", timeout: int = 15
         url: URL à charger.
         wait_selector: Sélecteur CSS à attendre avant de récupérer le HTML.
         timeout: Temps max d'attente en secondes.
+        js_render_delay: Délai supplémentaire (secondes) après le premier chargement,
+                         pour laisser le JavaScript finir de rendre le contenu.
 
     Returns:
         HTML de la page, ou None en cas d'erreur.
@@ -49,6 +57,8 @@ def fetch_with_selenium(url: str, wait_selector: str = "body", timeout: int = 15
         WebDriverWait(driver, timeout).until(
             EC.presence_of_element_located((By.CSS_SELECTOR, wait_selector))
         )
+        if js_render_delay > 0:
+            time.sleep(js_render_delay)
         html = driver.page_source
         logger.info(f"Selenium OK: {url}")
         return html

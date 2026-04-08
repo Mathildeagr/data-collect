@@ -1,0 +1,3 @@
+source,fichier_local,date_extraction,statut,taille_octets
+C:\Users\Mathilde\Documents\B3-cours\Collecte donnees\data-collect\liste-centre-commerciaux.json,C:\Users\Mathilde\Documents\B3-cours\Collecte donnees\data-collect\data\raw\centers_list.json,2026-04-08T16:48:51.890003,OK,552
+https://grand-sud.klepierre.fr/boutiques,C:\Users\Mathilde\Documents\B3-cours\Collecte donnees\data-collect\data\raw\centers\grand_sud.html,2026-04-08T16:49:07.747965,OK,673573
